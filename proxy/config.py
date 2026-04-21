@@ -49,6 +49,9 @@ class ProxyConfig:
     cfproxy_user_domain: str = ''
     fake_tls_domain: str = ''
     proxy_protocol: bool = False
+    bot_proxy_enabled: bool = True
+    bot_fragment_size: int = 2
+    bot_ws_bridge: str = ''
 
 
 proxy_config = ProxyConfig()

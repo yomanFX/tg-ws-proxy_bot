@@ -273,6 +273,9 @@ def apply_proxy_config(cfg: dict) -> bool:
     pc.fallback_cfproxy = cfg.get("cfproxy", DEFAULT_CONFIG["cfproxy"])
     pc.fallback_cfproxy_priority = cfg.get("cfproxy_priority", DEFAULT_CONFIG["cfproxy_priority"])
     pc.cfproxy_user_domain = cfg.get("cfproxy_user_domain", DEFAULT_CONFIG["cfproxy_user_domain"])
+    pc.bot_proxy_enabled = cfg.get("bot_proxy_enabled", DEFAULT_CONFIG["bot_proxy_enabled"])
+    pc.bot_fragment_size = cfg.get("bot_fragment_size", DEFAULT_CONFIG["bot_fragment_size"])
+    pc.bot_ws_bridge = cfg.get("bot_ws_bridge", DEFAULT_CONFIG["bot_ws_bridge"])
     return True
 
 

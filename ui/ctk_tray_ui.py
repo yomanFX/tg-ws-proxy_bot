@@ -65,6 +65,15 @@ _TIP_CFPROXY_DOMAIN = (
 _TIP_CFPROXY_USER_DOMAIN_CB = (
     "Указать свой домен вместо автоматического выбора"
 )
+_TIP_BOT_PROXY = "Включить поддержку SOCKS5 и HTTP прокси для Telegram ботов на том же порту"
+_TIP_BOT_FRAGMENT = (
+    "Размер фрагментации TCP-пакетов для обхода DPI при запросах ботов.\n"
+    "Значение 2-5 обычно достаточно для обхода блокировок по SNI. 0 - отключить."
+)
+_TIP_BOT_WS_BRIDGE = (
+    "Домен для туннелирования трафика ботов через WebSocket (аналогично CfProxy).\n"
+    "Оставьте пустым для прямого соединения (с фрагментацией)."
+)
 _TIP_SAVE = "Сохранить настройки"
 _TIP_CANCEL = "Закрыть окно без сохранения изменений"
 
@@ -295,6 +304,9 @@ class TrayConfigFormWidgets:
     adv_keys: Tuple[str, ...]
     autostart_var: Optional[Any]
     check_updates_var: Optional[Any]
+    bot_proxy_enabled_var: Optional[Any] = None
+    bot_fragment_size_var: Optional[Any] = None
+    bot_ws_bridge_var: Optional[Any] = None
     cfproxy_var: Optional[Any] = None
     cfproxy_priority_var: Optional[Any] = None
     cfproxy_user_domain_var: Optional[Any] = None
@@ -570,6 +582,43 @@ def install_tray_config_form(
         command=lambda u=rel_url: webbrowser.open(u),
     ).pack(anchor="w")
 
+    bot_inner = _config_section(ctk, frame, theme, "Bot API Proxy (SOCKS5/HTTP)")
+    bot_proxy_enabled_var = ctk.BooleanVar(
+        value=cfg.get("bot_proxy_enabled", default_config.get("bot_proxy_enabled", True))
+    )
+    bot_cb = _checkbox(ctk, bot_inner, theme, "Включить прокси для ботов", bot_proxy_enabled_var)
+    bot_cb.pack(anchor="w", pady=(0, 6))
+    attach_ctk_tooltip(bot_cb, _TIP_BOT_PROXY)
+
+    bot_row = ctk.CTkFrame(bot_inner, fg_color="transparent")
+    bot_row.pack(fill="x")
+
+    bot_frag_col, bot_fragment_size_var = _labeled_entry(
+        ctk, bot_row, theme, "Фрагментация (байт)",
+        cfg.get("bot_fragment_size", default_config.get("bot_fragment_size", 2)),
+        tip=_TIP_BOT_FRAGMENT, width=120,
+    )
+    bot_frag_col.pack(side="left", padx=(0, 10))
+
+    bot_ws_col, bot_ws_bridge_var = _labeled_entry(
+        ctk, bot_row, theme, "WS Bridge домен",
+        cfg.get("bot_ws_bridge", default_config.get("bot_ws_bridge", "")),
+        tip=_TIP_BOT_WS_BRIDGE, width=160, pack_fill=True,
+    )
+    bot_ws_col.pack(side="left", fill="x", expand=True)
+
+    def _sync_bot_fields(*_):
+        state = "normal" if bot_proxy_enabled_var.get() else "disabled"
+        for w in bot_row.winfo_children():
+            for child in w.winfo_children():
+                if hasattr(child, "configure"):
+                    try:
+                        child.configure(state=state)
+                    except Exception:
+                        pass
+    bot_proxy_enabled_var.trace_add("write", _sync_bot_fields)
+    _sync_bot_fields()
+
     autostart_var = None
     if show_autostart:
         sys_inner = _config_section(ctk, frame, theme, "Запуск Windows", bottom_spacer=4)
@@ -589,6 +638,9 @@ def install_tray_config_form(
         dc_textbox=dc_textbox, verbose_var=verbose_var,
         adv_entries=adv_entries, adv_keys=adv_keys,
         autostart_var=autostart_var, check_updates_var=check_updates_var,
+        bot_proxy_enabled_var=bot_proxy_enabled_var,
+        bot_fragment_size_var=bot_fragment_size_var,
+        bot_ws_bridge_var=bot_ws_bridge_var,
         cfproxy_var=cfproxy_var,
         cfproxy_priority_var=cfproxy_priority_var,
         cfproxy_user_domain_var=cfproxy_user_domain_var,
@@ -669,6 +721,15 @@ def validate_config_form(
     merge_adv_from_form(widgets, new_cfg, default_config)
     if widgets.check_updates_var is not None:
         new_cfg["check_updates"] = bool(widgets.check_updates_var.get())
+    if widgets.bot_proxy_enabled_var is not None:
+        new_cfg["bot_proxy_enabled"] = bool(widgets.bot_proxy_enabled_var.get())
+    if widgets.bot_fragment_size_var is not None:
+        try:
+            new_cfg["bot_fragment_size"] = int(widgets.bot_fragment_size_var.get().strip())
+        except ValueError:
+            new_cfg["bot_fragment_size"] = default_config["bot_fragment_size"]
+    if widgets.bot_ws_bridge_var is not None:
+        new_cfg["bot_ws_bridge"] = widgets.bot_ws_bridge_var.get().strip()
     if widgets.cfproxy_var is not None:
         new_cfg["cfproxy"] = bool(widgets.cfproxy_var.get())
     if widgets.cfproxy_priority_var is not None:

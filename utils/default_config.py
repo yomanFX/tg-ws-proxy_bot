@@ -20,6 +20,9 @@ _TRAY_DEFAULTS_COMMON: Dict[str, Any] = {
     "cfproxy": True,
     "cfproxy_priority": True,
     "cfproxy_user_domain": "",
+    "bot_proxy_enabled": True,
+    "bot_fragment_size": 2,
+    "bot_ws_bridge": "",
 }
 
 
