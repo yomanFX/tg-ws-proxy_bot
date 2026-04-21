@@ -29,6 +29,7 @@ from .bridge import MsgSplitter, CryptoCtx, do_fallback, bridge_ws_reencrypt
 from .raw_websocket import RawWebSocket, WsHandshakeError, set_sock_opts
 from .fake_tls import proxy_to_masking_domain, verify_client_hello, build_server_hello, FakeTlsStream, TLS_RECORD_HANDSHAKE
 from .balancer import balancer
+from .bot_proxy import handle_bot_proxy
 
 
 log = logging.getLogger('tg-mtproto-proxy')
@@ -232,6 +233,11 @@ async def _read_client_init(reader, writer, secret, label, masking):
         log.debug("[%s] client disconnected before handshake", label)
         return None
 
+    # Bot proxy detection (SOCKS5 or HTTP)
+    if proxy_config.bot_proxy_enabled:
+        if first_byte == b'\x05' or first_byte.isalpha():
+            return 'bot', first_byte, reader, writer, label
+
     if first_byte[0] == TLS_RECORD_HANDSHAKE and masking:
         try:
             hdr_rest = await asyncio.wait_for(
@@ -359,6 +365,11 @@ async def _handle_client(reader, writer, secret: bytes):
         init = await _read_client_init(
             reader, writer, secret, label, proxy_config.fake_tls_domain)
         if init is None:
+            return
+
+        if init[0] == 'bot':
+            _, first_byte, clt_reader, clt_writer, label = init
+            await handle_bot_proxy(clt_reader, clt_writer, first_byte)
             return
 
         handshake, clt_reader, clt_writer, label = init
@@ -688,6 +699,12 @@ def main():
     ap.add_argument('--proxy-protocol', action='store_true',
                     help='Accept PROXY protocol v1 header '
                          '(for use behind nginx/haproxy with proxy_protocol on)')
+    ap.add_argument('--no-bot-proxy', action='store_true',
+                    help='Disable Bot API proxy (SOCKS5/HTTP)')
+    ap.add_argument('--bot-fragment', type=int, default=2,
+                    help='Bot API fragmentation size (default 2, 0 to disable)')
+    ap.add_argument('--bot-ws-bridge', type=str, default='',
+                    help='Bot API WebSocket bridge domain')
     args = ap.parse_args()
 
     if not args.dc_ip:
@@ -724,6 +741,9 @@ def main():
     proxy_config.cfproxy_user_domain = args.cfproxy_domain.strip()
     proxy_config.fake_tls_domain = args.fake_tls_domain.strip()
     proxy_config.proxy_protocol = args.proxy_protocol
+    proxy_config.bot_proxy_enabled = not args.no_bot_proxy
+    proxy_config.bot_fragment_size = args.bot_fragment
+    proxy_config.bot_ws_bridge = args.bot_ws_bridge.strip()
 
     log_level = logging.DEBUG if args.verbose else logging.INFO
     log_fmt = logging.Formatter('%(asctime)s  %(levelname)-5s  %(message)s',

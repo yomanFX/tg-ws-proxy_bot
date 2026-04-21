@@ -412,6 +412,32 @@ def _edit_config_dialog() -> None:
         return
     cfproxy_domain = cfproxy_domain.strip()
 
+    bot_proxy_enabled = _ask_yes_no_close("Включить прокси для ботов (SOCKS5/HTTP)?")
+    if bot_proxy_enabled is None:
+        return
+
+    bot_fragment = 2
+    bot_ws_bridge = ""
+    if bot_proxy_enabled:
+        bot_fragment_str = _osascript_input(
+            "Размер фрагментации (байт, по умолчанию 2):",
+            str(cfg.get("bot_fragment_size", DEFAULT_CONFIG["bot_fragment_size"]))
+        )
+        if bot_fragment_str is None:
+            return
+        try:
+            bot_fragment = int(bot_fragment_str.strip())
+        except ValueError:
+            pass
+
+        bot_ws_bridge = _osascript_input(
+            "Bot API WebSocket bridge домен (оставьте пустым для прямого соединения):",
+            cfg.get("bot_ws_bridge", DEFAULT_CONFIG["bot_ws_bridge"])
+        )
+        if bot_ws_bridge is None:
+            return
+        bot_ws_bridge = bot_ws_bridge.strip()
+
     new_cfg = {
         "host": host,
         "port": port,
@@ -425,6 +451,9 @@ def _edit_config_dialog() -> None:
         "cfproxy": cfproxy,
         "cfproxy_priority": cfproxy_priority,
         "cfproxy_user_domain": cfproxy_domain,
+        "bot_proxy_enabled": bot_proxy_enabled,
+        "bot_fragment_size": bot_fragment,
+        "bot_ws_bridge": bot_ws_bridge,
     }
     save_config(new_cfg)
     log.info("Config saved: %s", new_cfg)
